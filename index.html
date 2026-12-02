@@ -1,0 +1,537 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A07 - 3D Product Reveal</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #050608;
+  color: white;
+  font-family: Arial, sans-serif;
+  overflow: hidden;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.header {
+  position: fixed;
+  top: 25px;
+  left: 30px;
+  z-index: 10;
+}
+
+.header small {
+  color: #c6a66b;
+  letter-spacing: 4px;
+}
+
+.header h1 {
+  font-size: 28px;
+  margin-top: 8px;
+  letter-spacing: 3px;
+}
+
+#status {
+  position: fixed;
+  top: 20px;
+  right: 25px;
+  color: #bbb;
+  font-size: 12px;
+  z-index: 10;
+}
+
+.controls {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 95%;
+  z-index: 10;
+}
+
+button {
+  background: rgba(20,20,20,.9);
+  border: 1px solid #b89b65;
+  color: white;
+  padding: 13px 20px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: .3s;
+}
+
+button:hover {
+  background: #b89b65;
+  color: black;
+}
+
+@media(max-width:600px) {
+  .header {
+    top: 18px;
+    left: 18px;
+  }
+
+  .header h1 {
+    font-size: 20px;
+  }
+
+  .controls {
+    bottom: 15px;
+    gap: 6px;
+  }
+
+  button {
+    padding: 11px 12px;
+    font-size: 11px;
+  }
+}
+</style>
+
+<!-- Three.js imports -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+  }
+}
+</script>
+</head>
+
+<body>
+
+<div id="stage"></div>
+
+<div class="header">
+  <small>PREMIUM 3D EXPERIENCE</small>
+  <h1>A07 PRODUCT REVEAL</h1>
+</div>
+
+<div id="status">Loading 3D Model...</div>
+
+<div class="controls">
+  <button onclick="replayAnimation()">Replay Reveal</button>
+  <button onclick="toggleRotation()" id="rotationBtn">
+    Pause Rotation
+  </button>
+  <button onclick="toggleLights()">Toggle Lights</button>
+</div>
+
+<script type="module">
+
+import * as THREE from 'three';
+
+import { GLTFLoader } from
+'three/addons/loaders/GLTFLoader.js';
+
+import { OrbitControls } from
+'three/addons/controls/OrbitControls.js';
+
+// ===================================
+// 1. SCENE SETUP
+// ===================================
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x050608);
+
+scene.fog = new THREE.Fog(0x050608, 5, 16);
+
+// ===================================
+// 2. CAMERA
+// ===================================
+
+const camera = new THREE.PerspectiveCamera(
+  35,
+  window.innerWidth / window.innerHeight,
+  0.01,
+  100
+);
+
+camera.position.set(0, 1.2, 5.2);
+
+// ===================================
+// 3. RENDERER
+// ===================================
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: false
+});
+
+renderer.setSize(
+  window.innerWidth,
+  window.innerHeight
+);
+
+renderer.setPixelRatio(
+  Math.min(window.devicePixelRatio, 2)
+);
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+renderer.toneMappingExposure = 1.15;
+
+document.getElementById('stage').appendChild(
+  renderer.domElement
+);
+
+// ===================================
+// 4. CAMERA CONTROLS
+// ===================================
+
+const controls = new OrbitControls(
+  camera,
+  renderer.domElement
+);
+
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 1.2;
+controls.maxDistance = 9;
+
+// ===================================
+// 5. LIGHTING
+// ===================================
+
+const ambient = new THREE.HemisphereLight(
+  0xb8c7df,
+  0x17121a,
+  1
+);
+
+scene.add(ambient);
+
+// Main spotlight
+const keyLight = new THREE.SpotLight(
+  0xffe2b0,
+  180,
+  15,
+  Math.PI / 5,
+  0.55,
+  1.2
+);
+
+keyLight.position.set(-3, 5, 4);
+scene.add(keyLight);
+scene.add(keyLight.target);
+
+// Blue fill light
+const fillLight = new THREE.PointLight(
+  0x7898d8,
+  35,
+  12
+);
+
+fillLight.position.set(3, 1.5, 2);
+scene.add(fillLight);
+
+// Back rim light
+const rimLight = new THREE.SpotLight(
+  0xd6b879,
+  220,
+  14,
+  Math.PI / 4,
+  0.6,
+  1
+);
+
+rimLight.position.set(0, 4, -3);
+
+scene.add(rimLight);
+scene.add(rimLight.target);
+
+// ===================================
+// 6. FLOOR
+// ===================================
+
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(5, 96),
+
+  new THREE.MeshStandardMaterial({
+    color: 0x111318,
+    roughness: 0.32,
+    metalness: 0.25
+  })
+);
+
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.02;
+
+scene.add(floor);
+
+// ===================================
+// 7. PRODUCT GROUP
+// ===================================
+
+const productRoot = new THREE.Group();
+
+scene.add(productRoot);
+
+let model = null;
+
+let rotating = true;
+let lightsEnabled = true;
+
+let revealStart = performance.now();
+
+const revealDuration = 5200;
+
+// ===================================
+// 8. LOAD GLB MODEL
+// ===================================
+
+const loader = new GLTFLoader();
+
+loader.load(
+  './A07.glb',
+
+  function(gltf) {
+
+    model = gltf.scene;
+
+    productRoot.add(model);
+
+    // Calculate model dimensions
+    const bounds = new THREE.Box3()
+      .setFromObject(model);
+
+    const size = bounds.getSize(
+      new THREE.Vector3()
+    );
+
+    const center = bounds.getCenter(
+      new THREE.Vector3()
+    );
+
+    // Center model
+    model.position.sub(center);
+
+    // Automatically scale model
+    const maxDimension = Math.max(
+      size.x,
+      size.y,
+      size.z
+    ) || 1;
+
+    const scale = 2.1 / maxDimension;
+
+    model.scale.setScalar(scale);
+
+    // Place model on floor
+    const fittedBounds = new THREE.Box3()
+      .setFromObject(model);
+
+    model.position.y -= fittedBounds.min.y - 0.03;
+
+    // Initial hidden state
+    productRoot.scale.setScalar(0.001);
+
+    productRoot.position.y = -0.8;
+
+    document.getElementById('status').innerText =
+      'A07 MODEL LOADED';
+
+  },
+
+  function(xhr) {
+
+    if(xhr.total) {
+      const percent = Math.round(
+        xhr.loaded / xhr.total * 100
+      );
+
+      document.getElementById('status').innerText =
+        'Loading ' + percent + '%';
+    }
+
+  },
+
+  function(error) {
+
+    console.error(error);
+
+    document.getElementById('status').innerText =
+      'Model loading failed. Check A07.glb path.';
+
+  }
+);
+
+// ===================================
+// 9. REVEAL ANIMATION
+// ===================================
+
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function smooth(t) {
+  return t * t * (3 - 2 * t);
+}
+
+window.replayAnimation = function() {
+
+  revealStart = performance.now();
+
+};
+
+window.toggleRotation = function() {
+
+  rotating = !rotating;
+
+  document.getElementById('rotationBtn')
+    .innerText = rotating
+    ? 'Pause Rotation'
+    : 'Resume Rotation';
+
+};
+
+window.toggleLights = function() {
+
+  lightsEnabled = !lightsEnabled;
+
+  keyLight.visible = lightsEnabled;
+  fillLight.visible = lightsEnabled;
+  rimLight.visible = lightsEnabled;
+
+};
+
+// ===================================
+// 10. MAIN ANIMATION LOOP
+// ===================================
+
+function animate(now) {
+
+  requestAnimationFrame(animate);
+
+  const elapsed = now - revealStart;
+
+  const progress = THREE.MathUtils.clamp(
+    elapsed / revealDuration,
+    0,
+    1
+  );
+
+  const appear = easeOutCubic(
+    THREE.MathUtils.clamp(
+      (progress - 0.12) / 0.68,
+      0,
+      1
+    )
+  );
+
+  if(model) {
+
+    // Product scale reveal
+    const scale = 0.001 + 0.999 * appear;
+
+    productRoot.scale.setScalar(scale);
+
+    // Product rises from below
+    productRoot.position.y =
+      -0.8 + 0.8 * appear;
+
+    // Gentle floating after reveal
+    if(progress >= 0.8) {
+
+      productRoot.position.y +=
+        Math.sin(now * 0.0015) * 0.035;
+
+    }
+
+    // Product rotation
+    const entranceRotation =
+      smooth(
+        THREE.MathUtils.clamp(
+          (progress - 0.55) / 0.45,
+          0,
+          1
+        )
+      ) * 0.22;
+
+    const continuousRotation =
+      rotating && progress >= 1
+      ? now * 0.00032
+      : 0;
+
+    productRoot.rotation.y =
+      entranceRotation + continuousRotation;
+
+    // Moving spotlight
+    keyLight.position.x =
+      -3 + smooth(progress) * 4.5;
+
+    // Gradually illuminate the product
+    keyLight.intensity = lightsEnabled
+      ? 180 * smooth(
+          THREE.MathUtils.clamp(progress * 1.6, 0, 1)
+        )
+      : 0;
+
+    rimLight.intensity = lightsEnabled
+      ? 220 * smooth(
+          THREE.MathUtils.clamp(
+            (progress - 0.25) * 1.8,
+            0,
+            1
+          )
+        )
+      : 0;
+
+    fillLight.intensity = lightsEnabled ? 35 : 0;
+
+  }
+
+  controls.update();
+
+  renderer.render(scene, camera);
+
+}
+
+requestAnimationFrame(animate);
+
+// ===================================
+// 11. RESPONSIVE RESIZE
+// ===================================
+
+window.addEventListener('resize', function() {
+
+  camera.aspect =
+    window.innerWidth / window.innerHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+
+});
+
+</script>
+
+</body>
+</html>
